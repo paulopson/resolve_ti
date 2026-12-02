@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 from rest_framework.test import APIClient
 
@@ -362,3 +364,200 @@ def test_filtrar_prioridade_vazia():
 
     assert response.status_code == 400
     assert response.data["detail"] == "Prioridade invalida."
+
+
+@pytest.mark.django_db
+def test_ordenar_chamados_recentes():
+    client = APIClient()
+    chamado = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Fonte queimada",
+        prioridade="baixa",
+        status="aberto",
+    )
+    chamado1 = Chamado.objects.create(
+        titulo="Computador",
+        descricao="Nao liga",
+        prioridade="alta",
+        status="aberto",
+    )
+    chamado2 = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Fonte queimada",
+        prioridade="media",
+        status="aberto",
+    )
+    chamado3 = Chamado.objects.create(
+        titulo="Roteador queimado",
+        descricao="Fonte queimada",
+        prioridade="alta",
+        status="aberto",
+    )
+    Chamado.objects.filter(id=chamado.id).update(
+        criado_em=datetime(2026, 11, 10, tzinfo=timezone.utc)
+    )
+
+    response = client.get("/api/chamados/?ordenacao=recentes")
+
+    assert response.status_code == 200
+    assert len(response.data) == 4
+    assert response.data[0]["id"] == chamado3.id
+    assert response.data[1]["id"] == chamado2.id
+    assert response.data[2]["id"] == chamado1.id
+    assert response.data[3]["id"] == chamado.id
+
+
+@pytest.mark.django_db
+def test_filtrar_chamados_por_titulo():
+    client = APIClient()
+    chamado = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Fonte queimada",
+        prioridade="baixa",
+        status="aberto",
+    )
+    chamado1 = Chamado.objects.create(
+        titulo="Impressora nao imprime",
+        descricao="Cabo frouxo",
+        prioridade="baixa",
+        status="em_andamento",
+    )
+    chamado2 = Chamado.objects.create(
+        titulo="Computador nao funciona",
+        descricao="Sem cabo de alimentação",
+        prioridade="alta",
+        status="em_andamento",
+    )
+    response = client.get("/api/chamados/?titulo=Computador nao liga")
+
+    assert response.status_code == 200
+    assert len(response.data) == 1
+    for chamado_retornado in response.data:
+        assert chamado_retornado["titulo"] == "Computador nao liga"
+
+
+@pytest.mark.django_db
+def test_filtrar_titulo_inexistente():
+    client = APIClient()
+    chamado = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Fonte queimada",
+        prioridade="baixa",
+        status="aberto",
+    )
+    chamado1 = Chamado.objects.create(
+        titulo="Impressora nao imprime",
+        descricao="Cabo frouxo",
+        prioridade="baixa",
+        status="em_andamento",
+    )
+    chamado2 = Chamado.objects.create(
+        titulo="Computador nao funciona",
+        descricao="Sem cabo de alimentação",
+        prioridade="alta",
+        status="em_andamento",
+    )
+    response = client.get("/api/chamados/?titulo=Computador sem cabo")
+
+    assert response.status_code == 200
+    assert response.data == []
+
+
+@pytest.mark.django_db
+def test_filtrar_titulo_vazio():
+    client = APIClient()
+
+    response = client.get("/api/chamados/?titulo=")
+
+    assert response.status_code == 400
+    assert "detail" in response.data
+    assert response.data["detail"] == "Titulo invalido."
+
+
+@pytest.mark.django_db
+def test_listar_chamados_sem_filtro_titulo():
+    client = APIClient()
+    chamado = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Fonte queimada",
+        prioridade="baixa",
+        status="aberto",
+    )
+    chamado1 = Chamado.objects.create(
+        titulo="Impressora nao imprime",
+        descricao="Cabo frouxo",
+        prioridade="baixa",
+        status="em_andamento",
+    )
+    chamado2 = Chamado.objects.create(
+        titulo="Computador nao funciona",
+        descricao="Sem cabo de alimentação",
+        prioridade="alta",
+        status="em_andamento",
+    )
+
+    response = client.get("/api/chamados/")
+
+    assert response.status_code == 200
+    assert len(response.data) == 3
+
+
+@pytest.mark.django_db
+def test_filtrar_chamados_com_filtros_combinados():
+    client = APIClient()
+    chamado = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Fonte queimada",
+        prioridade="baixa",
+        status="aberto",
+    )
+    chamado1 = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Cabo frouxo",
+        prioridade="alta",
+        status="em_andamento",
+    )
+    chamado2 = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Sem cabo de alimentação",
+        prioridade="baixa",
+        status="aberto",
+    )
+    chamado3 = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Sem cabo de alimentação",
+        prioridade="baixa",
+        status="em_andamento",
+    )
+    chamado4 = Chamado.objects.create(
+        titulo="Computador sem cabo",
+        descricao="Sem cabo de alimentação",
+        prioridade="baixa",
+        status="aberto",
+    )
+    chamado5 = Chamado.objects.create(
+        titulo="Computador nao liga",
+        descricao="Sem cabo de alimentação",
+        prioridade="alta",
+        status="aberto",
+    )
+
+    Chamado.objects.filter(id=chamado.id).update(
+        criado_em=datetime(2026, 11, 10, tzinfo=timezone.utc)
+    )
+    Chamado.objects.filter(id=chamado2.id).update(
+        criado_em=datetime(2026, 11, 11, tzinfo=timezone.utc)
+    )
+
+    response = client.get(
+        "/api/chamados/?status=aberto&prioridade=baixa&titulo=Computador nao liga&ordenacao=recentes"
+    )
+
+    assert response.status_code == 200
+    assert len(response.data) == 2
+    assert response.data[0]["id"] == chamado2.id
+    assert response.data[1]["id"] == chamado.id
+    for chamado_retornado in response.data:
+        assert chamado_retornado["status"] == "aberto"
+        assert chamado_retornado["prioridade"] == "baixa"
+        assert chamado_retornado["titulo"] == "Computador nao liga"

@@ -11,9 +11,12 @@ from .serializers import ChamadoSerializer, ChamadoStatusSerializer
 def chamados(request):
     if request.method == "GET":
         status_filtro = request.query_params.get("status")
-        prioridade_filtro = request.query_params.get("prioridade")
         status_validos = ["aberto", "em_andamento", "resolvido"]
+        prioridade_filtro = request.query_params.get("prioridade")
         prioridades_validas = ["alta", "media", "baixa"]
+        ordenacao_filtro = request.query_params.get("ordenacao")
+        ordenacoes_validas = ["recentes", "antigos"]
+        titulo_filtro = request.query_params.get("titulo")
 
         listar = Chamado.objects.all()
 
@@ -31,6 +34,26 @@ def chamados(request):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             listar = listar.filter(prioridade=prioridade_filtro)
+
+        if ordenacao_filtro is not None:
+            if ordenacao_filtro not in ordenacoes_validas:
+                return Response(
+                    {"detail": "Ordenação invalida."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if ordenacao_filtro == "recentes":
+                listar = listar.order_by("-criado_em")
+            elif ordenacao_filtro == "antigos":
+                listar = listar.order_by("criado_em")
+
+        if titulo_filtro is not None:
+            if titulo_filtro == "":
+                return Response(
+                    {"detail": "Titulo invalido."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            listar = listar.filter(titulo=titulo_filtro)
 
         serializer = ChamadoSerializer(listar, many=True)
         return Response(serializer.data)
